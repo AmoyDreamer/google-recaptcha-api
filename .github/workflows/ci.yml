@@ -1,0 +1,33 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm ci --offline --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Check the packed CommonJS entry point
+        run: |
+          set -eu
+          pkg="$(npm pack --silent --ignore-scripts)"
+          dir="$(mktemp -d)"
+          npm install --prefix "$dir" --offline --ignore-scripts --no-audit --no-fund "$PWD/$pkg"
+          cd "$dir"
+          node -e "const C = require('google-recaptcha-api'); require('node:assert/strict').equal(typeof C.prototype.validate, 'function')"
