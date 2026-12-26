@@ -109,6 +109,11 @@ function post(target, body) {
             }
             try {
                 request = https.request(options, read)
+                // Node hands a 101 socket to the upgrade listener instead of calling read.
+                request.once('upgrade', (_response, socket) => {
+                    socket.destroy()
+                    finish('CAPTCHA_HTTP')
+                })
                 request.on('error', networkError)
                 request.end(body)
             } catch (_) {

@@ -157,6 +157,17 @@ for (const status of [201, 204, 302, 307, 429, 503]) {
     })
 }
 
+test('rejects HTTP 101 and closes the connection directly and through proxies', { timeout: 10000 }, async () => {
+    respond = res => res.writeHead(101, { Connection: 'Upgrade', Upgrade: 'example' }).end()
+    for (const [index, url] of [null, proxyURL, secureProxyURL].entries()) {
+        if (url) process.env.HTTPS_PROXY = url
+        await assert.rejects(client.validate(token), failure('CAPTCHA_HTTP'))
+        assert.equal(calls.length, index + 1)
+        assert.equal(tunnels.length, index)
+        await Promise.all(Array.from(sockets, socket => once(socket, 'close')))
+    }
+})
+
 test('disconnect preserves network error text and drops transport details', async () => {
     respond = res => res.destroy()
     await assert.rejects(client.validate(token), error => {
